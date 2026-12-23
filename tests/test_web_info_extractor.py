@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from web_info_extractor import fetch_html, main, parse_html
+from web_info_extractor import WebInfoExtractor, main, parse_html
 
 PAGE = "https://example.test/docs/index.html"
 
@@ -26,9 +26,9 @@ def run_cli(monkeypatch, *args):
     ("html", "expected"),
     [
         ("<title>  News &amp;\n  updates </title>", "News & updates"),
-        ("<h1>Page heading</h1>", "No title"),
-        ("<title></title>", "No title"),
-        ("<title> \t\n </title>", "No title"),
+        ("<h1>Page heading</h1>", ""),
+        ("<title></title>", ""),
+        ("<title> \t\n </title>", ""),
     ],
 )
 def test_page_title(html, expected):
@@ -82,9 +82,58 @@ def test_fetch_html_returns_final_url_and_checks_status(http_get):
     http_get.return_value = Mock(text="<title>Done</title>", url=PAGE)
     original = "http://old.test/start"
 
-    assert fetch_html(original) == ("<title>Done</title>", PAGE)
+    assert WebInfoExtractor(original).fetch_html() == ("<title>Done</title>", PAGE)
     http_get.assert_called_once_with(original, timeout=10)
     http_get.return_value.raise_for_status.assert_called_once_with()
+
+
+def test_extractor_uses_final_url_and_preserves_first_appearance(http_get):
+    html = """
+        <title>  Help &amp; support </title>
+        <a href="z">Z</a>
+        <a href="mailto:help@example.test">Email</a>
+        <a href="/a">A</a>
+        <a href="https://example.test/docs/z">Z again</a>
+    """
+    http_get.return_value = Mock(text=html, url=PAGE)
+    extractor = WebInfoExtractor("http://old.test/start")
+
+    assert extractor.extract() == (
+        "Help & support",
+        ["https://example.test/docs/z", "https://example.test/a"],
+    )
+    http_get.assert_called_once_with("http://old.test/start", timeout=10)
+
+
+@pytest.mark.parametrize("heading", ["", "<title>  </title>"])
+def test_extractor_returns_empty_title_and_keeps_links(heading, http_get):
+    html = heading + '<a href="guide">Guide</a>'
+    http_get.return_value = Mock(text=html, url=PAGE)
+
+    assert WebInfoExtractor(PAGE).extract() == ("", ["https://example.test/docs/guide"])
+
+
+def test_extractor_rejects_invalid_url_without_fetching(http_get):
+    with pytest.raises(ValueError, match="HTTP or HTTPS"):
+        WebInfoExtractor("ftp://files.test").extract()
+    http_get.assert_not_called()
+
+
+def test_extractor_checks_status_before_parsing(http_get):
+    response = Mock(text="<title>Error page</title>", url=PAGE)
+    response.raise_for_status.side_effect = requests.HTTPError("503 unavailable")
+    http_get.return_value = response
+
+    with pytest.raises(requests.HTTPError, match="503"):
+        WebInfoExtractor(PAGE).extract()
+
+
+@pytest.mark.parametrize("error", [requests.Timeout, requests.ConnectionError])
+def test_extractor_propagates_network_errors(error, http_get):
+    http_get.side_effect = error("request failed")
+
+    with pytest.raises(error, match="request failed"):
+        WebInfoExtractor(PAGE).extract()
 
 
 def test_cli_resolves_links_after_redirect(monkeypatch, http_get, capsys):
@@ -98,14 +147,16 @@ def test_cli_resolves_links_after_redirect(monkeypatch, http_get, capsys):
     captured = capsys.readouterr()
     assert captured.err == ""
     assert captured.out == (
-        "Title: Guide\nLinks: 2\nhttps://example.test/docs/z\nhttps://example.test/a\n"
+        "Title: Guide\nLinks: 2\n"
+        "- https://example.test/docs/z\n"
+        "- https://example.test/a\n"
     )
 
 
 def test_cli_empty_page(monkeypatch, http_get, capsys):
     http_get.return_value = Mock(text="", url=PAGE)
     assert run_cli(monkeypatch, PAGE) == 0
-    assert capsys.readouterr() == ("Title: No title\nLinks: 0\n", "")
+    assert capsys.readouterr() == ("Title: \nLinks: 0\n", "")
 
 
 def test_cli_keeps_each_url_on_one_line(monkeypatch, http_get, capsys):
@@ -113,8 +164,7 @@ def test_cli_keeps_each_url_on_one_line(monkeypatch, http_get, capsys):
     http_get.return_value = Mock(text=html, url=PAGE)
     assert run_cli(monkeypatch, PAGE) == 0
     assert (
-        capsys.readouterr().out
-        == "Title: No title\nLinks: 1\nhttps://other.test/longpath\n"
+        capsys.readouterr().out == "Title: \nLinks: 1\n- https://other.test/longpath\n"
     )
 
 

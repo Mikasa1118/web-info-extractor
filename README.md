@@ -28,20 +28,39 @@ Example output for a page with two unique links
 ```text
 Title: Project home
 Links: 2
-https://example.com/guide
-https://example.com/about
+- https://example.com/guide
+- https://example.com/about
 ```
 
 The extractor resolves relative links against the final URL after redirects.
 It prints each distinct absolute URL once, in order of first appearance.
 Empty links and non-HTTP(S) schemes such as `mailto:` are skipped.
 
-A missing or blank title appears as `Title: No title`. A page with no
-matching links prints `Links: 0` and exits successfully.
+A missing or blank title leaves the value after `Title:` empty. A page with
+no matching links prints `Links: 0` and exits successfully.
 
 Requests use a 10-second timeout. An invalid URL, HTTP error, or network
 failure prints an error to standard error and exits with code 1. Incorrect
 command-line usage exits with code 2.
+
+## Python API
+
+`WebInfoExtractor(url).extract()` fetches the page and returns a tuple
+containing the title and a list of absolute URLs. Its `fetch_html()` method
+returns the HTML and the final URL after redirects. The CLI adds the
+`- ` prefix only when printing links.
+
+To parse HTML you already have, call `parse_html(html, base_url)` directly.
+It makes no network requests and returns the same result as `extract()`.
+Both return an empty string for a missing or blank title.
+
+```python
+from web_info_extractor import parse_html
+
+title, links = parse_html('<a href="/guide">Guide</a>', "https://example.com/")
+assert title == ""
+assert links == ["https://example.com/guide"]
+```
 
 ## Development
 

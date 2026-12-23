@@ -21,19 +21,29 @@ def is_http_url(url: str) -> bool:
         return False
 
 
-def fetch_html(url: str) -> tuple[str, str]:
-    if not is_http_url(url):
-        raise ValueError("Expected an absolute HTTP or HTTPS URL.")
+class WebInfoExtractor:
+    """Retrieve a page and extract its title and ordered links."""
 
-    response = requests.get(url, timeout=10)
-    response.raise_for_status()
-    return response.text, response.url
+    def __init__(self, url: str) -> None:
+        self.url = url
+
+    def fetch_html(self) -> tuple[str, str]:
+        if not is_http_url(self.url):
+            raise ValueError("Expected an absolute HTTP or HTTPS URL.")
+
+        response = requests.get(self.url, timeout=10)
+        response.raise_for_status()
+        return response.text, response.url
+
+    def extract(self) -> tuple[str, list[str]]:
+        html, final_url = self.fetch_html()
+        return parse_html(html, final_url)
 
 
 def parse_html(html: str, base_url: str) -> tuple[str, list[str]]:
     soup = BeautifulSoup(html, "html.parser")
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
-    title = " ".join(title.split()) or "No title"
+    title = " ".join(title.split())
 
     links: dict[str, None] = {}
     for anchor in soup.find_all("a", href=True):
@@ -61,8 +71,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        html, final_url = fetch_html(args.url)
-        title, links = parse_html(html, final_url)
+        title, links = WebInfoExtractor(args.url).extract()
     except (requests.RequestException, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
@@ -70,5 +79,5 @@ def main() -> int:
     print(f"Title: {title}")
     print(f"Links: {len(links)}")
     for link in links:
-        print(link)
+        print(f"- {link}")
     return 0

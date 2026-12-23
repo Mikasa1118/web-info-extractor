@@ -4,8 +4,8 @@ This Python CLI extracts the title and unique links from one web page.
 
 ## Project structure
 
-- `src/web_info_extractor/__init__.py` contains URL validation, `fetch_html()`,
-  `parse_html()`, and `main()`.
+- `src/web_info_extractor/__init__.py` contains `WebInfoExtractor`,
+  `is_http_url()`, `parse_html()`, and the CLI function `main()`.
 - `pyproject.toml` declares dependencies, Ruff settings, and the CLI entry
   point `web-info-extractor = "web_info_extractor:main"`.
 - `.python-version` selects Python 3.13. The project requires Python 3.13 or later.
@@ -17,13 +17,17 @@ This Python CLI extracts the title and unique links from one web page.
 ## Functional requirements
 
 - Accept one absolute HTTP or HTTPS URL on the command line.
-- Fetch HTML with `requests`, a 10-second timeout, and HTTP status checking.
-- Use BeautifulSoup to extract the page title and anchor links. Use
-  `No title` when the title is missing or blank.
+- Have `main()` call `WebInfoExtractor(url).extract()`. The class retrieves
+  HTML in `fetch_html()` using `requests`, a 10-second timeout, and HTTP
+  status checking. Pass the HTML and final URL to `parse_html()`.
+- Keep `parse_html(html, base_url)` separate and network-free. Use
+  BeautifulSoup to extract the title and links. Both `parse_html()` and
+  `extract()` return an empty string for a missing or blank title.
 - Resolve relative links against the final response URL after redirects.
   Skip empty and unsupported links. Keep unique HTTP and HTTPS URLs in
   order of first appearance.
-- Print `Title: ...` and `Links: N`, followed by one absolute URL per line.
+- Print `Title: ...` and `Links: N`, followed by one `- <absolute URL>` per
+  line. Add the prefix only in the CLI. Leave an empty title blank.
 - Handle invalid URLs and network or HTTP errors gracefully. Write errors
   to stderr and exit with code 1. Use code 2 for incorrect CLI usage and
   code 0 for success.
@@ -32,7 +36,7 @@ This Python CLI extracts the title and unique links from one web page.
 
 - Explain important changes before modifying files.
 - Keep source code in `src/web_info_extractor/` and tests in `tests/`.
-- Keep the core implementation within 150 lines.
+- Keep the core implementation below 150 lines.
 - Write concise, readable Python with descriptive function and variable names.
 - Separate network requests from HTML parsing.
 - Avoid unnecessary dependencies and complex implementations.
@@ -74,6 +78,9 @@ in `.venv/coverage.json` separately. Do not exclude executable code to meet
 these thresholds.
 
 ## Ruff and pre-commit
+
+Keep `E4`, `E7`, `E9`, and `F` explicit in Ruff's lint selection. Retain the
+additional `E`, `I`, `B`, and `UP` checks.
 
 Run the lint and formatting checks, validate the hook configuration, and
 verify both hooks against all tracked files.
