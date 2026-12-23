@@ -42,8 +42,10 @@ def parse_html(html: str, base_url: str) -> tuple[str, list[str]]:
             continue
 
         try:
-            # Prevent malformed absolute links from being treated as relative paths.
-            absolute_url = href if urlsplit(href).scheme else urljoin(base_url, href)
+            parts = urlsplit(href)
+            if (parts.scheme or href.startswith("//")) and not parts.netloc:
+                continue
+            absolute_url = parts.geturl() if parts.scheme else urljoin(base_url, href)
         except ValueError:
             continue
 
