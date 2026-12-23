@@ -1,0 +1,20 @@
+[project]
+name = "web-info-extractor"
+version = "0.1.0"
+description = "A Python CLI tool for extracting web page titles and links."
+readme = "README.md"
+authors = [
+    { name = "林度" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+web-info-extractor = "web_info_extractor:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
