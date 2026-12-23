@@ -42,3 +42,49 @@ matching links prints `Links: 0` and exits successfully.
 Requests use a 10-second timeout. An invalid URL, HTTP error, or network
 failure prints an error to standard error and exits with code 1. Incorrect
 command-line usage exits with code 2.
+
+## Development
+
+Run these commands once per clone to install the locked development tools
+and enable the Git hook. Run `uv sync --locked` again after the lockfile changes.
+
+```sh
+uv sync --locked
+uv run pre-commit install
+```
+
+The hook checks staged Python files with the project's Ruff installation.
+It leaves files unchanged. Run both hooks across all tracked files with
+`uv run pre-commit run --all-files`.
+
+### Lint and formatting
+
+Run the checks individually from the repository root.
+
+```sh
+uv run ruff check .
+uv run ruff format --check .
+```
+
+To apply safe lint fixes and format the code, run the following commands
+and review the diff before staging changes.
+
+```sh
+uv run ruff check --fix .
+uv run ruff format .
+git diff
+```
+
+### Tests and coverage
+
+The tests mock HTTP requests and do not need live websites.
+
+```sh
+uv run pytest
+uv run pytest --cov=web_info_extractor --cov-branch --cov-report=term-missing
+```
+
+Keep statement coverage at 100% and branch coverage at or above 50%.
+The terminal report combines both metrics in the `Cover` column. Add
+`--cov-report=json:.venv/coverage.json` to see the separate percentages
+under `totals`.

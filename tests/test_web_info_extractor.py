@@ -98,9 +98,7 @@ def test_cli_resolves_links_after_redirect(monkeypatch, http_get, capsys):
     captured = capsys.readouterr()
     assert captured.err == ""
     assert captured.out == (
-        "Title: Guide\nLinks: 2\n"
-        "https://example.test/docs/z\n"
-        "https://example.test/a\n"
+        "Title: Guide\nLinks: 2\nhttps://example.test/docs/z\nhttps://example.test/a\n"
     )
 
 
@@ -114,17 +112,30 @@ def test_cli_keeps_each_url_on_one_line(monkeypatch, http_get, capsys):
     html = '<a href="https://other.test/long&#10;path">Wrapped URL</a>'
     http_get.return_value = Mock(text=html, url=PAGE)
     assert run_cli(monkeypatch, PAGE) == 0
-    assert capsys.readouterr().out == "Title: No title\nLinks: 1\nhttps://other.test/longpath\n"
+    assert (
+        capsys.readouterr().out
+        == "Title: No title\nLinks: 1\nhttps://other.test/longpath\n"
+    )
 
 
 @pytest.mark.parametrize(
     "url",
-    ["", "no-scheme", "ftp://files.test", "http:///path", "https://[bad", "http://host:abc"],
+    [
+        "",
+        "no-scheme",
+        "ftp://files.test",
+        "http:///path",
+        "https://[bad",
+        "http://host:abc",
+    ],
 )
 def test_cli_rejects_invalid_url_before_request(url, monkeypatch, http_get, capsys):
     assert run_cli(monkeypatch, url) == 1
     http_get.assert_not_called()
-    assert capsys.readouterr() == ("", "Error: Expected an absolute HTTP or HTTPS URL.\n")
+    assert capsys.readouterr() == (
+        "",
+        "Error: Expected an absolute HTTP or HTTPS URL.\n",
+    )
 
 
 @pytest.mark.parametrize("status", [404, 503])
