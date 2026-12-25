@@ -1,0 +1,39 @@
+# Virtual environments
+**/.venv
+**/venv
+**/env
+**/.tox
+**/.nox
+
+# Git metadata
+**/.git
+**/.gitignore
+**/.gitattributes
+**/.gitmodules
+
+# Python bytecode and tool caches
+**/__pycache__
+**/*.py[co]
+**/.cache
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+
+# Coverage reports and data
+**/.coverage*
+**/coverage.json
+**/coverage.xml
+**/htmlcov
+
+# Build artifacts
+**/build
+**/dist
+**/wheels
+**/*.egg-info
+**/*.whl
+
+# Editor and IDE files
+**/.vscode
+**/.idea
+**/*.iml
+**/*.swp
